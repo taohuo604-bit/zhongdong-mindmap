@@ -581,6 +581,36 @@ var byId = {}, allNodes = [];
   });
 })(DATA,null,0,-1,[]);
 
+/* 收藏/已读/深浅色存浏览器本地，刷新不丢（按节点路径存，内容增删不错位） */
+var LS_KEY="zhongdong-mindmap-v1";
+function nodeKey(nd){ return nd.path.concat([nd.t]).join("\u0001"); }
+function saveMarks(){
+  try{
+    var fav=[], read=[];
+    allNodes.forEach(function(nd){
+      if(favSet.has(nd.id)) fav.push(nodeKey(nd));
+      if(readSet.has(nd.id)) read.push(nodeKey(nd));
+    });
+    localStorage.setItem(LS_KEY, JSON.stringify({fav:fav, read:read,
+      theme:document.documentElement.getAttribute("data-theme")||""}));
+  }catch(e){}
+}
+(function loadMarks(){
+  try{
+    var d=JSON.parse(localStorage.getItem(LS_KEY)||"null"); if(!d) return;
+    var fav={}, read={};
+    (d.fav||[]).forEach(function(k){ fav[k]=1; });
+    (d.read||[]).forEach(function(k){ read[k]=1; });
+    allNodes.forEach(function(nd){
+      var k=nodeKey(nd);
+      if(fav[k]) favSet.add(nd.id);
+      if(read[k]) readSet.add(nd.id);
+    });
+    if(d.theme==="dark"||d.theme==="light")
+      document.documentElement.setAttribute("data-theme", d.theme);
+  }catch(e){}
+})();
+
 allNodes.forEach(function(nd){
   nd.meta=metaOf(nd);
   if(nd.meta.lat==null && nd.parent && nd.parent.meta){ nd.meta={lat:nd.parent.meta.lat,lng:nd.parent.meta.lng}; }
@@ -747,6 +777,7 @@ function updateProgress(){
   var done=allNodes.filter(function(x){return x.depth>=2&&readSet.has(x.id);}).length;
   document.getElementById("progress").textContent="已读 "+done+" / "+total;
   document.getElementById("btnFav").textContent="收藏 ★ "+favSet.size;
+  saveMarks();
 }
 function refreshMarks(){ render(); if(listMode) renderList(); updateProgress(); }
 
@@ -1051,7 +1082,7 @@ function effectiveDark(){
 function syncThemeBtn(){ btnTheme.textContent=effectiveDark()?"浅色":"深色"; }
 btnTheme.onclick=function(){
   document.documentElement.setAttribute("data-theme", effectiveDark()?"light":"dark");
-  syncThemeBtn();
+  syncThemeBtn(); saveMarks();
 };
 syncThemeBtn();
 
